@@ -81,14 +81,26 @@ test("Avatar 5 (Jordan — Clinician): events feeds + gibberish search + /update
 });
 
 test("Avatar 6 (Coach Sam — Program Director): form validation & Turnstile security check", async ({ page }) => {
+  await page.route("**/api/profile-auth/session", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, profile: { email: "persona@example.com" } }),
+  }));
+  let submissions = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/submit-event") submissions++;
+  });
   await page.goto(`${BASE_URL}/add/event`);
   await page.fill('input[name="en"]', "Test Clinic");
-  await page.fill('input[name="ed"]', "2026-12-20");
+  await page.fill('input[name="ed"]', "2030-12-20");
   await page.fill('input[name="city"]', "Madison");
   await page.selectOption('select[name="state"]', "WI");
   await page.fill('input[name="url"]', "ftp://invalid.example");
+  await page.fill('input[name="contact_name"]', "Test Coach");
+  await page.fill('input[name="contact_phone"]', "6085550123");
   await page.click('button[type="submit"]');
   await expect(page.locator("main")).toContainText("starts with https://");
+  expect(submissions).toBe(0);
 
   if (IS_PROD) {
     // Verify prod blocks missing Turnstile token without writing data
